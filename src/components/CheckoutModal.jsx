@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { supabase } from '../lib/supabaseClient';
+import { databases, ID, APPWRITE_CONFIG, isAppwriteConfigured } from '../lib/appwrite';
 
 export default function CheckoutModal({ product, onClose, onOrderSuccess }) {
   const [qty, setQty] = useState(1);
@@ -61,64 +61,75 @@ export default function CheckoutModal({ product, onClose, onOrderSuccess }) {
       }
     }
 
+    const isCard = paymentMethod === 'pay_now';
     setLoading(true);
-    setLoadingText('Authorizing with Sandbox Payment Gateway...');
+    setLoadingText(isCard ? 'Authorizing with Sandbox Payment Gateway...' : 'Registering your order...');
 
     try {
-      await new Promise(r => setTimeout(r, 800));
-      setLoadingText('Verifying 3D-Secure Testnet Response...');
-      await new Promise(r => setTimeout(r, 800));
+      await new Promise(r => setTimeout(r, 700));
+      if (isCard) {
+        setLoadingText('Verifying 3D-Secure Testnet Response...');
+        await new Promise(r => setTimeout(r, 700));
+      }
 
-      const isCard = paymentMethod === 'pay_now';
-      const txnId = `TXN-SOB-${Math.floor(100000 + Math.random() * 900000)}`;
+      const txnPrefix = isCard ? 'TXN-SOB' : paymentMethod === 'cod' ? 'COD-SOB' : 'EP-SOB';
+      const txnId = `${txnPrefix}-${Math.floor(100000 + Math.random() * 900000)}`;
+      let orderId = `SOB-${Math.floor(1000 + Math.random() * 9000)}`;
 
-      // 1. Insert order into Supabase
-      const { data: orderData, error: orderError } = await supabase
-        .from('orders')
-        .insert([
+      if (isAppwriteConfigured()) {
+        // 1. Insert order into Appwrite
+        const orderData = await databases.createDocument(
+          APPWRITE_CONFIG.databaseId,
+          APPWRITE_CONFIG.ordersCollectionId,
+          ID.unique(),
           {
             customer_name: customerName,
             customer_contact: `${phone} | ${address}, ${city}`,
-            checkout_method: 'pay_now',
+            checkout_method: paymentMethod,
             total_price: totalPrice,
             payment_status: isCard ? 'paid' : 'pending',
             order_status: 'processing'
           }
-        ])
-        .select()
-        .single();
+        );
 
-      if (orderError) throw orderError;
-
-      // 2. Insert order items into Supabase
-      if (orderData) {
-        await supabase
-          .from('order_items')
-          .insert([
+        if (orderData && orderData.$id) {
+          orderId = orderData.$id.slice(0, 8).toUpperCase();
+          // 2. Insert order items into Appwrite
+          await databases.createDocument(
+            APPWRITE_CONFIG.databaseId,
+            APPWRITE_CONFIG.orderItemsCollectionId,
+            ID.unique(),
             {
-              order_id: orderData.id,
-              product_id: product.id,
+              order_id: orderData.$id,
+              product_id: product.$id || product.id || '',
               quantity: qty,
               price_at_purchase: unitPrice
             }
-          ]);
+          );
+        }
       }
+
+      const methodLabel = isCard
+        ? 'Card Sandbox (Safepay / Stripe)'
+        : paymentMethod === 'cod'
+          ? 'Cash on Delivery (Pay on Arrival)'
+          : 'EasyPaisa / Bank Transfer';
 
       setReceipt({
         txnId,
-        orderId: orderData?.id ? orderData.id.slice(0, 8).toUpperCase() : 'SOB-9842',
+        orderId,
         productName: product.name,
         qty,
         total: totalPrice,
         customerName,
         phone,
         address: `${address}, ${city}`,
-        method: isCard ? 'Card Sandbox (Safepay / Stripe)' : paymentMethod.toUpperCase()
+        method: methodLabel
       });
 
       if (onOrderSuccess) onOrderSuccess();
     } catch (err) {
-      console.error('Error submitting order to Supabase:', err);
+      console.error('Error submitting order to Appwrite:', err);
       alert('Failed to record order: ' + err.message);
     } finally {
       setLoading(false);
@@ -136,11 +147,13 @@ export default function CheckoutModal({ product, onClose, onOrderSuccess }) {
       `📍 *Delivery City / Address:* ${address || 'Pending'}, ${city || 'Pending'}\n\n` +
       `Please confirm availability and dispatch schedule from Ghanche!`;
 
-    // Optionally log WhatsApp order to Supabase
-    try {
-      await supabase
-        .from('orders')
-        .insert([
+    // Optionally log WhatsApp order to Appwrite
+    if (isAppwriteConfigured()) {
+      try {
+        await databases.createDocument(
+          APPWRITE_CONFIG.databaseId,
+          APPWRITE_CONFIG.ordersCollectionId,
+          ID.unique(),
           {
             customer_name: customerName || 'WhatsApp Customer',
             customer_contact: phone ? `${phone} | ${address}, ${city}` : 'WhatsApp Chat',
@@ -149,9 +162,10 @@ export default function CheckoutModal({ product, onClose, onOrderSuccess }) {
             payment_status: 'pending',
             order_status: 'processing'
           }
-        ]);
-    } catch (err) {
-      console.warn('Could not log WhatsApp order in Supabase:', err);
+        );
+      } catch (err) {
+        console.warn('Could not log WhatsApp order in Appwrite:', err);
+      }
     }
 
     window.open(`https://wa.me/923126583222?text=${encodeURIComponent(waMsg)}`, '_blank');
@@ -397,6 +411,19 @@ export default function CheckoutModal({ product, onClose, onOrderSuccess }) {
                 </div>
               )}
 
+              {/* COD & EasyPaisa Info Panels */}
+              {paymentMethod === 'cod' && (
+                <div style={{ background: '#0a1017', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '8px', padding: '1rem', marginBottom: '1rem', fontSize: '0.8rem', color: '#cbd5e1' }}>
+                  💵 Pay in cash to the courier upon delivery at your doorstep anywhere in Pakistan.
+                </div>
+              )}
+
+              {paymentMethod === 'easypaisa' && (
+                <div style={{ background: '#0a1017', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '8px', padding: '1rem', marginBottom: '1rem', fontSize: '0.8rem', color: '#cbd5e1' }}>
+                  📱 Direct transfer via EasyPaisa, JazzCash, or Bank Alfalah account. Account details will be shared on confirmation.
+                </div>
+              )}
+
               <button
                 type="submit"
                 disabled={loading}
@@ -413,7 +440,13 @@ export default function CheckoutModal({ product, onClose, onOrderSuccess }) {
                   marginBottom: '0.75rem'
                 }}
               >
-                {loading ? loadingText : '💳 Pay Now & Book Order (Sandbox)'}
+                {loading
+                  ? loadingText
+                  : paymentMethod === 'pay_now'
+                    ? '💳 Pay Now & Book Order (Sandbox)'
+                    : paymentMethod === 'cod'
+                      ? '💵 Confirm Cash on Delivery Order'
+                      : '📱 Confirm EasyPaisa / Bank Order'}
               </button>
 
               <button

@@ -24,6 +24,13 @@ jobs:
         run: npm install
       - name: Build
         run: npm run build
+        env:
+          VITE_APPWRITE_ENDPOINT: ${{ secrets.VITE_APPWRITE_ENDPOINT }}
+          VITE_APPWRITE_PROJECT_ID: ${{ secrets.VITE_APPWRITE_PROJECT_ID }}
+          VITE_APPWRITE_DATABASE_ID: ${{ secrets.VITE_APPWRITE_DATABASE_ID }}
+          VITE_APPWRITE_PRODUCTS_COLLECTION_ID: ${{ secrets.VITE_APPWRITE_PRODUCTS_COLLECTION_ID }}
+          VITE_APPWRITE_ORDERS_COLLECTION_ID: ${{ secrets.VITE_APPWRITE_ORDERS_COLLECTION_ID }}
+          VITE_APPWRITE_ORDER_ITEMS_COLLECTION_ID: ${{ secrets.VITE_APPWRITE_ORDER_ITEMS_COLLECTION_ID }}
       - name: Setup Pages
         uses: actions/configure-pages@v4
       - name: Upload artifact

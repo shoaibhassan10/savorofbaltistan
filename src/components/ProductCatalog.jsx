@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { supabase } from '../lib/supabaseClient';
+import { databases, Query, APPWRITE_CONFIG, isAppwriteConfigured } from '../lib/appwrite';
 import ProductCard from './ProductCard';
 import CheckoutModal from './CheckoutModal';
 
@@ -10,21 +10,24 @@ export default function ProductCatalog() {
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [activeProductForCheckout, setActiveProductForCheckout] = useState(null);
 
-  // Fetch live inventory from Supabase
+  // Fetch live inventory from Appwrite
   const loadInventory = async () => {
     setLoading(true);
     setError(null);
     try {
-      const { data, error } = await supabase
-        .from('products')
-        .select('*')
-        .order('category', { ascending: true })
-        .order('price', { ascending: false });
+      if (!isAppwriteConfigured()) {
+        throw new Error('Appwrite credentials (VITE_APPWRITE_PROJECT_ID / VITE_APPWRITE_DATABASE_ID) are not configured.');
+      }
 
-      if (error) throw error;
-      setProducts(data || []);
+      const response = await databases.listDocuments(
+        APPWRITE_CONFIG.databaseId,
+        APPWRITE_CONFIG.productsCollectionId,
+        [Query.orderAsc('category'), Query.orderDesc('price'), Query.limit(100)]
+      );
+
+      setProducts(response.documents || []);
     } catch (err) {
-      console.error('Failed to load products from Supabase:', err);
+      console.error('Failed to load products from Appwrite:', err);
       setError(err.message);
     } finally {
       setLoading(false);
@@ -55,13 +58,13 @@ export default function ProductCatalog() {
     <section style={{ padding: '3rem 1.5rem', maxWidth: '1200px', margin: '0 auto', color: '#f7f4ef' }}>
       <div style={{ textAlign: 'center', marginBottom: '2.5rem' }}>
         <span style={{ fontSize: '0.8rem', color: '#c8922a', textTransform: 'uppercase', letterSpacing: '0.15em', fontWeight: 600 }}>
-          Connected to Supabase Database
+          Connected to Appwrite Database
         </span>
         <h2 style={{ fontFamily: 'serif', fontSize: '2.5rem', margin: '0.5rem 0' }}>
           Live Karakoram Inventory
         </h2>
         <p style={{ color: '#a0aec0', maxWidth: '600px', margin: '0 auto', fontSize: '0.95rem' }}>
-          Real-time stock and prices fetched directly from your Supabase PostgreSQL cluster.
+          Real-time stock and prices fetched directly from your Appwrite Cloud database.
         </p>
 
         {/* Category Filters */}
@@ -91,13 +94,13 @@ export default function ProductCatalog() {
       {/* Loading & Error States */}
       {loading && (
         <div style={{ textAlign: 'center', padding: '3rem', color: '#c8922a' }}>
-          <div style={{ fontSize: '1.5rem', marginBottom: '0.5rem' }}>⚡ Loading live inventory from Supabase...</div>
+          <div style={{ fontSize: '1.5rem', marginBottom: '0.5rem' }}>⚡ Loading live inventory from Appwrite...</div>
         </div>
       )}
 
       {error && (
         <div style={{ textAlign: 'center', padding: '2rem', background: 'rgba(239, 68, 68, 0.1)', border: '1px solid #ef4444', borderRadius: '8px', color: '#fca5a5' }}>
-          <p>Failed to connect to Supabase: {error}</p>
+          <p>Failed to connect to Appwrite: {error}</p>
           <button
             onClick={loadInventory}
             style={{ marginTop: '0.75rem', background: '#c8922a', border: 'none', padding: '0.5rem 1rem', borderRadius: '4px', cursor: 'pointer', fontWeight: 600 }}
@@ -116,7 +119,7 @@ export default function ProductCatalog() {
         }}>
           {filteredProducts.map(product => (
             <ProductCard
-              key={product.id}
+              key={product.$id || product.id}
               product={product}
               onPayNow={handlePayNow}
               onWhatsAppOrder={handleWhatsAppOrder}

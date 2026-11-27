@@ -16,7 +16,7 @@ export default function App() {
             Savor of Baltistan
           </h1>
           <p style={{ margin: 0, fontSize: '0.75rem', color: '#c8922a' }}>
-            100% Pure Karakoram Harvest · Connected to Supabase
+            100% Pure Karakoram Harvest · Connected to Appwrite
           </p>
         </div>
         <a

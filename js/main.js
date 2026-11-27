@@ -205,9 +205,9 @@ document.addEventListener('DOMContentLoaded', () => {
   let currentProductId = null;
   let currentSelectedMethod = 'card';
 
-  // Synchronize Live Inventory from Supabase
-  if (window.SavorSupabase && window.SavorSupabase.fetchProducts) {
-    window.SavorSupabase.fetchProducts().then(products => {
+  // Synchronize Live Inventory from Appwrite
+  if (window.SavorAppwrite && window.SavorAppwrite.fetchProducts) {
+    window.SavorAppwrite.fetchProducts().then(products => {
       if (!products || !products.length) return;
       
       document.querySelectorAll('.product-card').forEach(card => {
@@ -222,7 +222,8 @@ document.addEventListener('DOMContentLoaded', () => {
         });
 
         if (matched) {
-          card.dataset.productId = matched.id;
+          const docId = matched.$id || matched.id;
+          card.dataset.productId = docId;
           const priceEl = card.querySelector('.product-card__price');
           if (priceEl) {
             priceEl.innerHTML = `Rs. ${parseInt(matched.price).toLocaleString()} <span style="display:inline-block; font-size:0.7rem; color:#38a169; background:rgba(56,161,105,0.12); padding:0.15rem 0.45rem; border-radius:12px; margin-left:0.4rem; font-weight:600;">⚡ In Stock (${matched.stock_quantity})</span>`;
@@ -231,12 +232,12 @@ document.addEventListener('DOMContentLoaded', () => {
           const payBtn = card.querySelector('.btn-card-pay');
           if (payBtn) {
             payBtn.dataset.price = matched.price;
-            payBtn.dataset.productId = matched.id;
+            payBtn.dataset.productId = docId;
           }
           const waBtn = card.querySelector('.btn-card-wa');
           if (waBtn) {
             waBtn.dataset.price = matched.price;
-            waBtn.dataset.productId = matched.id;
+            waBtn.dataset.productId = docId;
           }
         }
       });
@@ -420,9 +421,9 @@ document.addEventListener('DOMContentLoaded', () => {
         `📍 *Delivery City / Address:* ${addr}, ${city}\n\n` +
         `Please confirm availability and dispatch schedule from Ghanche!`;
 
-      // Record WhatsApp order in Supabase
-      if (window.SavorSupabase && window.SavorSupabase.recordOrder) {
-        window.SavorSupabase.recordOrder({
+      // Record WhatsApp order in Appwrite
+      if (window.SavorAppwrite && window.SavorAppwrite.recordOrder) {
+        window.SavorAppwrite.recordOrder({
           customerName: name,
           customerContact: `${phone} | ${addr}, ${city}`,
           checkoutMethod: 'whatsapp_redirect',
@@ -449,9 +450,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
       const waMsg = `Salaam Shoaib! I want to order *${pName}* (Rs. ${formattedPrice}) directly from Savor of Baltistan.\n\nPlease guide me on current availability and delivery to my city.`;
       
-      // Record WhatsApp inquiry in Supabase
-      if (window.SavorSupabase && window.SavorSupabase.recordOrder) {
-        window.SavorSupabase.recordOrder({
+      // Record WhatsApp inquiry in Appwrite
+      if (window.SavorAppwrite && window.SavorAppwrite.recordOrder) {
+        window.SavorAppwrite.recordOrder({
           customerName: 'WhatsApp Visitor',
           customerContact: 'Direct Chat',
           checkoutMethod: 'whatsapp_redirect',
@@ -546,9 +547,9 @@ document.addEventListener('DOMContentLoaded', () => {
               recWaShareBtn.href = `https://wa.me/923126583222?text=${encodeURIComponent(waReceiptMsg)}`;
             }
 
-            // Record into live Supabase database
-            if (window.SavorSupabase && window.SavorSupabase.recordOrder) {
-              window.SavorSupabase.recordOrder({
+            // Record into live Appwrite database
+            if (window.SavorAppwrite && window.SavorAppwrite.recordOrder) {
+              window.SavorAppwrite.recordOrder({
                 customerName: name,
                 customerContact: `${phone} | ${addr}, ${city}`,
                 checkoutMethod: 'pay_now',
@@ -599,12 +600,12 @@ document.addEventListener('DOMContentLoaded', () => {
             recWaShareBtn.href = `https://wa.me/923126583222?text=${encodeURIComponent(waReceiptMsg)}`;
           }
 
-          // Record into live Supabase database
-          if (window.SavorSupabase && window.SavorSupabase.recordOrder) {
-            window.SavorSupabase.recordOrder({
+          // Record into live Appwrite database
+          if (window.SavorAppwrite && window.SavorAppwrite.recordOrder) {
+            window.SavorAppwrite.recordOrder({
               customerName: name,
               customerContact: `${phone} | ${addr}, ${city}`,
-              checkoutMethod: 'pay_now',
+              checkoutMethod: currentSelectedMethod,
               totalPrice: total,
               paymentStatus: 'pending',
               orderStatus: 'processing',
@@ -632,6 +633,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const priceNum = parseInt(priceText.replace(/[^0-9]/g, ''), 10) || 2000;
         
         basePrice = priceNum;
+        currentProductId = card?.dataset.productId || null;
         currentQty = 1;
         if (modalName) modalName.textContent = pName;
         updateModalTotal();
