@@ -489,7 +489,7 @@ export default function CheckoutModal({ product, onClose, onOrderSuccess }) {
               Payment Successful!
             </h2>
             <p style={{ color: '#38a169', fontSize: '0.85rem', fontWeight: 600, marginBottom: '1.25rem' }}>
-              Order Registered &amp; Saved in Supabase
+              Order Registered &amp; Saved in Appwrite
             </p>
 
             <div style={{ background: '#0d1520', borderRadius: '8px', padding: '1.25rem', textAlign: 'left', marginBottom: '1.25rem', fontSize: '0.85rem' }}>

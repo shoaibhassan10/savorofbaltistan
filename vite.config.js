@@ -38,6 +38,26 @@ export default defineConfig({
   plugins: [
     react(),
     {
+      name: 'inject-appwrite-globals',
+      transformIndexHtml(html) {
+        const vars = [
+          'VITE_APPWRITE_ENDPOINT',
+          'VITE_APPWRITE_PROJECT_ID',
+          'VITE_APPWRITE_DATABASE_ID',
+          'VITE_APPWRITE_PRODUCTS_COLLECTION_ID',
+          'VITE_APPWRITE_ORDERS_COLLECTION_ID',
+          'VITE_APPWRITE_ORDER_ITEMS_COLLECTION_ID',
+        ];
+        const lines = vars.map((v) => {
+          const key = v.replace('VITE_', '');
+          const val = (process.env[v] || '').replace(/'/g, "\\'");
+          return `  window.__${key}__ = '${val}';`;
+        });
+        const script = `<script>\n${lines.join('\n')}\n</script>`;
+        return html.replace('</head>', `${script}\n</head>`);
+      },
+    },
+    {
       name: 'copy-static-folders',
       closeBundle() {
         const distDir = resolve(__dirname, 'dist');
